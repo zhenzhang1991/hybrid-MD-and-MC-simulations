@@ -1,0 +1,66 @@
+#lammps script for hibrid MD/MC simulation of the Cu-Zr system
+#lammps should be complied according to: https://vcsgc-lammps.materialsmodeling.org/installation.html
+
+# general variables
+variable	temperature1 equal 1200 #change this to the temperature of interest
+variable 	temperature2 equal 300
+
+# variables for 'fix sgcmc'
+variable	nsteps_mc     equal 10
+variable	swap_fraction equal 0.25
+variable	temperature_mc equal ${temperature1}
+variable	deltamu1 equal 3.00
+variable	target_concentration1 equal 0.50
+variable	kappa equal 1000
+
+# general settings
+units		metal
+atom_style	atomic
+
+# set up structure
+read_restart	restart.1000000  #equilibrated at 1200K
+reset_timestep	0
+
+# set up interaction
+pair_style      eam/fs
+pair_coeff      * * Cu-Zr_4.eam.fs Cu Zr #use the EAM potential by M.I. Mendelev (2019)
+
+#change these masses accordingly
+mass            2  91.22
+mass            1  63.55
+
+group           Cu type 1
+group           Zr type 2
+
+timestep        0.002
+thermo		50
+
+#setup cooling in segement-wise manner respectively for the MD and MC steps
+#temperature linearly decrease for the MD steps whereas is at fixed value for the MC steps
+variable        i loop 36
+label           loopi
+
+variable        t1 equal 1200-($i-1)*25 
+variable	t2 equal 1200-$i*25
+
+print		"+++++  ${t1}  ${t2}" 
+
+#MD for relxations
+fix             1 all npt temp ${t1} ${t2} 0.3 iso 0.0 0.0 0.5 
+#MC for atom type swaps, see https://docs.lammps.org/fix_sgcmc.html
+fix             mc all sgcmc ${nsteps_mc} ${swap_fraction} ${t1} ${deltamu1} randseed 6032678 variance ${kappa} ${target_concentration1}
+thermo_style    custom step temp pe press lx f_mc[1] f_mc[2] f_mc[3] f_mc[4]
+
+run		125000 #match a choosen cooling rate
+
+write_restart	restart.$i
+dump		1 all atom 1 dump$i
+run		0
+undump		1
+
+unfix		1
+unfix		mc
+
+next            i
+jump            in.vcsgc loopi #move to the next cooling segement
+
