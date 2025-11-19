@@ -1,6 +1,6 @@
 # hybrid-MD-and-MC-simulations
 Hybrid molecular dynamics/Monte Carlo (MD/MC) simulations for the CuZr metallic system.
-We have used this method to generated the CuZr metallic glass models with an effective 
+We have used this method to generate CuZr metallic glass models with an effective 
 cooling rate comparable to typical experimental conditions, which has not been possible 
 by other simulation strategies. 
 
